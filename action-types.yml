@@ -1,0 +1,19 @@
+# See https://github.com/typesafegithub/github-actions-typing
+
+inputs:
+  version:
+    type: string
+  version-file:
+    type: string
+  working-directory:
+    type: string
+  checksum:
+    type: string
+  require-checksums:
+    type: boolean
+
+outputs:
+  amp-version:
+    type: string
+  amp-path:
+    type: string
