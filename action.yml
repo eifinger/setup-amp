@@ -1,0 +1,30 @@
+name: setup-amp
+description: Install the Amp CLI with verified downloads and version-file support.
+author: eifinger
+branding:
+  icon: terminal
+  color: purple
+inputs:
+  version:
+    description: "Exact Amp release, latest, or latest-known. Defaults to the amp entry in .tool-versions, then latest."
+    default: ""
+  version-file:
+    description: "Path to a plain version file or .tool-versions, relative to working-directory."
+    default: ""
+  working-directory:
+    description: Directory used to find version files.
+    default: ${{ github.workspace }}
+  checksum:
+    description: Expected SHA-256 of the uncompressed executable. Overrides the bundled and upstream checksums.
+    default: ""
+  require-checksums:
+    description: Require a bundled checksum or an explicit checksum input instead of fetching one from Amp.
+    default: "false"
+outputs:
+  amp-version:
+    description: Exact Amp release installed.
+  amp-path:
+    description: Absolute path to the Amp executable.
+runs:
+  using: node24
+  main: dist/setup/index.cjs

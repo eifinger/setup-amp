@@ -1,0 +1,104 @@
+name: Test
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm audit signatures
+      - run: npm run all
+      - name: Verify committed bundle
+        run: |
+          git diff --exit-code -- dist
+          test -z "$(git ls-files --others --exclude-standard dist)"
+      - uses: eifinger/actionlint-action@1fc89649be682d16ec5cf65ea16e269eb88d3982 # v1.10.2
+      - name: Validate action typings
+        uses: typesafegithub/github-actions-typing@9ddf35b71a482be7d8922b28e8d00df16b77e315 # v2.2.2
+      - name: Install the default latest release
+        id: latest
+        uses: ./
+      - run: node tests/smoke.mjs
+        env:
+          AMP_PATH: ${{ steps.latest.outputs.amp-path }}
+          AMP_VERSION: ${{ steps.latest.outputs.amp-version }}
+
+  platforms:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        os:
+          [
+            ubuntu-latest,
+            ubuntu-24.04-arm,
+            macos-15-intel,
+            macos-15,
+            windows-latest,
+            windows-11-arm,
+          ]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./
+        id: installed
+        with:
+          version: latest-known
+          require-checksums: true
+      - name: Reuse the installation from a version file
+        id: cached
+        uses: ./
+        with:
+          version-file: tests/fixtures/latest-known.txt
+          require-checksums: true
+      - run: node tests/smoke.mjs
+        env:
+          AMP_PATH: ${{ steps.cached.outputs.amp-path }}
+          AMP_VERSION: ${{ steps.cached.outputs.amp-version }}
+          FIRST_AMP_PATH: ${{ steps.installed.outputs.amp-path }}
+      - name: Write a .tool-versions pin
+        shell: bash
+        env:
+          AMP_VERSION: ${{ steps.installed.outputs.amp-version }}
+        run: printf 'amp %s\n' "$AMP_VERSION" > tests/fixtures/.tool-versions
+      - name: Discover the pin in .tool-versions
+        id: discovered
+        uses: ./
+        with:
+          working-directory: tests/fixtures
+          require-checksums: true
+      - name: Check the discovered version and path
+        shell: bash
+        env:
+          EXPECTED_VERSION: ${{ steps.installed.outputs.amp-version }}
+          EXPECTED_PATH: ${{ steps.installed.outputs.amp-path }}
+          DISCOVERED_VERSION: ${{ steps.discovered.outputs.amp-version }}
+          DISCOVERED_PATH: ${{ steps.discovered.outputs.amp-path }}
+        run: |
+          test "$DISCOVERED_VERSION" = "$EXPECTED_VERSION"
+          test "$DISCOVERED_PATH" = "$EXPECTED_PATH"
+
+  all-tests-passed:
+    if: always()
+    needs: [checks, platforms]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every test job to succeed
+        env:
+          CHECKS: ${{ needs.checks.result }}
+          PLATFORMS: ${{ needs.platforms.result }}
+        run: test "$CHECKS" = success && test "$PLATFORMS" = success
