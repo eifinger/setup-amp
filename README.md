@@ -4,7 +4,7 @@ Install the [Amp CLI](https://ampcode.com/docs/cli) on GitHub Actions and add `a
 
 ```yaml
 steps:
-  - uses: eifinger/setup-amp@<commit-sha>
+  - uses: eifinger/setup-amp@caf4bec5fe5187e782b3dd77b53777def2f68503 # v0.1.0
     with:
       version: latest-known
   - run: amp version
